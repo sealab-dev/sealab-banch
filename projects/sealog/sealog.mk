@@ -1,14 +1,16 @@
 ## Sealog 부하테스트
+include projects/sealog/.env
+export
 
-## ------------- compose, env 설정 ----------------- ##
+## ------------- compose 설정 ----------------- ##
 COMPOSE = docker compose -f projects/sealog/sealog.compose.yml
-ENV     = $(if $(wildcard projects/sealog/.env),--env-file projects/sealog/.env,)
 
 
 ## ------------- 기본 명령어 ----------------- ##
+
 ## 인프라 시작
 up:
-	$(COMPOSE) up -d influxdb grafana
+	$(COMPOSE) up -d sealog-influxdb sealog-grafana
 	@echo "========= Sealog Grafana : http://localhost:3001 ==========="
 	@echo "========= 대시보드 임포트 ID: 2587 ========="
 
@@ -24,15 +26,26 @@ clean:
 logs:
 	$(COMPOSE) logs -f
 
+
 ## ------------- 테스트 명령어 ----------------- ##
 
 ## 로그인 부하테스트
 test-login:
-	$(COMPOSE) $(ENV) run --rm sealog-k6 run /scripts/login.js
+	$(COMPOSE) run --rm \
+		-e BASE_URL=$(BASE_URL) \
+		-e TEST_EMAIL=$(TEST_EMAIL) \
+		-e TEST_PASSWORD=$(TEST_PASSWORD) \
+		sealog-k6 run \
+		--summary-export=/results/summary-$(shell date +%Y%m%d-%H%M%S).json \
+		/scripts/login.js
 
 ## 결과 저장하며 테스트
-test-login-save:
-	$(COMPOSE) $(ENV) run --rm sealog-k6 run \
+test-login-raw:
+	$(COMPOSE) run --rm \
+		-e BASE_URL=$(BASE_URL) \
+		-e TEST_EMAIL=$(TEST_EMAIL) \
+		-e TEST_PASSWORD=$(TEST_PASSWORD) \
+		sealog-k6 run \
 		--out json=/results/login-$(shell date +%Y%m%d-%H%M%S).json \
 		/scripts/login.js
 
