@@ -1,0 +1,9 @@
+apiVersion: 1
+
+datasources:
+  - name: Sealog-InfluxDB
+    type: influxdb
+    access: proxy
+    url: http://sealog-influxdb:8086
+    database: k6_sealog
+    isDefault: true

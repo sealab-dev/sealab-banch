@@ -1,4 +1,4 @@
-version: '3.8'
+name: sealog-k6
 
 services:
   sealog-influxdb:
