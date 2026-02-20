@@ -26,27 +26,43 @@ clean:
 logs:
 	$(COMPOSE) logs -f
 
+## ------------- Refresh Token 테스트 ------------- ##
 
-## ------------- 테스트 명령어 ----------------- ##
-
-## 로그인 부하테스트
-test-login:
+## Refresh Token 기본 테스트 (10→30→50 VU 단계적 부하)
+test-refresh:
 	$(COMPOSE) run --rm \
 		-e BASE_URL=$(BASE_URL) \
 		-e TEST_EMAIL=$(TEST_EMAIL) \
 		-e TEST_PASSWORD=$(TEST_PASSWORD) \
+		-e TEST_LABEL=$(L) \
+		-e TEST_MODE=default \
 		sealog-k6 run \
-		--summary-export=/results/summary-$(shell date +%Y%m%d-%H%M%S).json \
-		/scripts/login.js
+		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
+		/scripts/manual/refresh-token.test.js
 
-## 결과 저장하며 테스트
-test-login-raw:
+## Refresh Token 부하 테스트 (30→50 VU 지속)
+test-refresh-load:
 	$(COMPOSE) run --rm \
 		-e BASE_URL=$(BASE_URL) \
 		-e TEST_EMAIL=$(TEST_EMAIL) \
 		-e TEST_PASSWORD=$(TEST_PASSWORD) \
+		-e TEST_LABEL=$(or $(TEST_LABEL),load) \
+		-e TEST_MODE=load \
 		sealog-k6 run \
-		--out json=/results/login-$(shell date +%Y%m%d-%H%M%S).json \
-		/scripts/login.js
+		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
+		/scripts/manual/refresh-token.test.js
 
-.PHONY: up down clean logs test-login test-login-save
+## Refresh Token 스트레스 테스트 (30→60→100 VU 한계치 탐색)
+test-refresh-stress:
+	$(COMPOSE) run --rm \
+		-e BASE_URL=$(BASE_URL) \
+		-e TEST_EMAIL=$(TEST_EMAIL) \
+		-e TEST_PASSWORD=$(TEST_PASSWORD) \
+		-e TEST_LABEL=$(or $(TEST_LABEL),database) \
+		-e TEST_MODE=stress \
+		sealog-k6 run \
+		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
+		/scripts/manual/refresh-token.test.js
+
+
+.PHONY: up down clean logs test-login test-login-save test-refresh test-refresh-load test-refresh-stress
