@@ -1,3 +1,5 @@
+name: sealog-k6
+
 services:
   sealog-influxdb:
     image: influxdb:1.8

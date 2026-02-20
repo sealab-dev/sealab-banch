@@ -4,14 +4,14 @@ import { Trend, Rate, Counter } from 'k6/metrics';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.1/index.js';
 import { BASE_URL, TEST_USER, jsonHeaders } from '../lib/config.js';
 
-// 커스텀 메트릭 - refresh 엔드포인트 전용
+// 커스텀 메트릭
 const refreshDuration = new Trend('refresh_duration', true);
 const refreshFailRate = new Rate('refresh_fail_rate');
 const refreshCount = new Counter('refresh_total_count');
 
 // 환경변수
-const TEST_NAME = __ENV.TEST_NAME || 'refresh-token';
-const TEST_LABEL = __ENV.TEST_LABEL || 'default';
+const TEST_NAME = __ENV.TEST_NAME || 'none';
+const TEST_LABEL = __ENV.TEST_LABEL || 'none';
 const TEST_MODE = __ENV.TEST_MODE || 'default';
 
 // 타임스탬프 생성 (YYYYMMDD-HHmmss)
@@ -27,16 +27,15 @@ const TIMESTAMP = [
 ].join('');
 
 const profiles = {
-  // 기본: 2코어 1GB 서버 적정 부하
   default: {
     stages: [
-      { duration: '10s', target: 10 }, // warm-up
-      { duration: '30s', target: 10 }, // 경부하 유지
-      { duration: '10s', target: 30 }, // ramp-up
-      { duration: '30s', target: 30 }, // 중부하 유지
-      { duration: '10s', target: 50 }, // ramp-up
-      { duration: '30s', target: 50 }, // 고부하 유지
-      { duration: '10s', target: 0 }, // cool-down
+      { duration: '10s', target: 10 },
+      { duration: '30s', target: 10 },
+      { duration: '10s', target: 30 },
+      { duration: '30s', target: 30 },
+      { duration: '10s', target: 50 },
+      { duration: '30s', target: 50 },
+      { duration: '10s', target: 0 },
     ],
     thresholds: {
       refresh_duration: ['p(90)<300', 'p(95)<500'],
@@ -45,7 +44,6 @@ const profiles = {
       http_req_failed: ['rate<0.05'],
     },
   },
-  // 부하: 지속적 중부하
   load: {
     stages: [
       { duration: '15s', target: 30 },
@@ -61,7 +59,6 @@ const profiles = {
       http_req_failed: ['rate<0.01'],
     },
   },
-  // 스트레스: 한계치 탐색
   stress: {
     stages: [
       { duration: '15s', target: 30 },
@@ -83,7 +80,6 @@ const profiles = {
 
 export const options = profiles[TEST_MODE];
 
-// setup: 1회 로그인 후 refresh_token 확보
 export function setup() {
   console.log(`\n========================================`);
   console.log(`  테스트: ${TEST_NAME}`);
@@ -110,20 +106,17 @@ export function setup() {
     return null;
   }
 
-  const accessToken = res.cookies['access_token']?.[0]?.value;
   const refreshToken = res.cookies['refresh_token']?.[0]?.value;
 
   if (!refreshToken) {
     console.error('refresh_token 쿠키 없음');
-    console.log('받은 쿠키:', JSON.stringify(res.cookies));
     return null;
   }
 
   console.log('로그인 완료 - refresh_token 확보\n');
-  return { accessToken, refreshToken };
+  return { refreshToken };
 }
 
-// VU 시나리오: refresh 엔드포인트 반복 호출
 export default function (data) {
   if (!data || !data.refreshToken) {
     console.error('토큰 없음 - setup 실패');
@@ -135,7 +128,10 @@ export default function (data) {
     headers: {
       Cookie: `refresh_token=${data.refreshToken}`,
     },
-    tags: { name: 'refresh' },
+    tags: {
+      testName: TEST_NAME, // Grafana 필터용
+      label: TEST_LABEL, // Grafana 필터용
+    },
   });
 
   // 커스텀 메트릭 기록
@@ -155,13 +151,12 @@ export default function (data) {
     data.refreshToken = newRefreshToken;
   }
 
-  sleep(0.1); // 100ms 간격
+  sleep(0.1);
 }
 
 export function handleSummary(data) {
   const fileName = `${TEST_NAME}-${TEST_LABEL}-${TIMESTAMP}`;
 
-  // 핵심 요약 데이터
   const summary = {
     test: {
       name: TEST_NAME,
@@ -202,7 +197,6 @@ export function handleSummary(data) {
     },
   };
 
-  // 콘솔 출력
   console.log(`\n========== 결과 요약 ==========`);
   console.log(`테스트: ${TEST_NAME} [${TEST_LABEL}]`);
   console.log(`총 요청 수:      ${summary.results.totalRequests}`);

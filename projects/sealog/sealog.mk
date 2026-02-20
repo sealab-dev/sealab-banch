@@ -28,37 +28,40 @@ logs:
 
 ## ------------- Refresh Token 테스트 ------------- ##
 
-## Refresh Token 기본 테스트 (10→30→50 VU 단계적 부하)
-test-refresh:
+## Refresh Token 기본 테스트 (부하가 늘어날 때 성능이 어떻게 변하는지)
+refresh-token-test:
 	$(COMPOSE) run --rm \
 		-e BASE_URL=$(BASE_URL) \
 		-e TEST_EMAIL=$(TEST_EMAIL) \
 		-e TEST_PASSWORD=$(TEST_PASSWORD) \
-		-e TEST_LABEL=$(L) \
+		-e TEST_NAME=$@ \
+		-e TEST_LABEL=$(or $(LABEL),none) \
 		-e TEST_MODE=default \
 		sealog-k6 run \
 		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
 		/scripts/manual/refresh-token.test.js
 
-## Refresh Token 부하 테스트 (30→50 VU 지속)
-test-refresh-load:
+## Refresh Token 부하 테스트 (부하를 오래 버틸 수 있는지)
+refresh-token-test-load:
 	$(COMPOSE) run --rm \
 		-e BASE_URL=$(BASE_URL) \
 		-e TEST_EMAIL=$(TEST_EMAIL) \
 		-e TEST_PASSWORD=$(TEST_PASSWORD) \
-		-e TEST_LABEL=$(or $(TEST_LABEL),load) \
+		-e TEST_NAME=$@ \
+		-e TEST_LABEL=$(or $(LABEL),none) \
 		-e TEST_MODE=load \
 		sealog-k6 run \
 		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
 		/scripts/manual/refresh-token.test.js
 
-## Refresh Token 스트레스 테스트 (30→60→100 VU 한계치 탐색)
-test-refresh-stress:
+## Refresh Token 스트레스 테스트 (한계점이 어디인지)
+refresh-token-test-stress:
 	$(COMPOSE) run --rm \
 		-e BASE_URL=$(BASE_URL) \
 		-e TEST_EMAIL=$(TEST_EMAIL) \
 		-e TEST_PASSWORD=$(TEST_PASSWORD) \
-		-e TEST_LABEL=$(or $(TEST_LABEL),database) \
+		-e TEST_NAME=$@ \
+		-e TEST_LABEL=$(or $(LABEL),none) \
 		-e TEST_MODE=stress \
 		sealog-k6 run \
 		--out influxdb=http://sealog-influxdb:8086/k6_sealog \
