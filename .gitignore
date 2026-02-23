@@ -1,5 +1,7 @@
 HELP.md
+*.swagger.json
 **/results/**/*.json
+**/auto/**
 
 ### STS ###
 .apt_generated
